@@ -1,0 +1,14 @@
+{
+  "endpoints": [
+    { "host": "develop.pilot4-sandbox.invalid", "pathPrefix": "/healthz", "readOnly": true }
+  ],
+  "environments": [
+    {
+      "name": "develop",
+      "host": "develop.pilot4-sandbox.invalid",
+      "path": "/healthz",
+      "commitMember": "commit",
+      "liveWithinMinutes": 10
+    }
+  ]
+}
