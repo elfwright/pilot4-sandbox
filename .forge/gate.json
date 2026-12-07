@@ -1,0 +1,181 @@
+{
+  "steps": [
+    {
+      "name": "codegen-jar",
+      "command": [
+        "install",
+        "-D",
+        "-m",
+        "644",
+        "/opt/openapi-generator/7.28.0.jar",
+        ".tools/openapi-generator/7.28.0.jar"
+      ]
+    },
+    {
+      "name": "codegen",
+      "command": [
+        "make",
+        "generate"
+      ]
+    },
+    {
+      "name": "codegen-track-new",
+      "command": [
+        "git",
+        "add",
+        "--intent-to-add",
+        "."
+      ]
+    },
+    {
+      "name": "codegen-diff",
+      "command": [
+        "git",
+        "diff",
+        "--exit-code"
+      ]
+    },
+    {
+      "name": "backend-test",
+      "command": [
+        "go",
+        "-C",
+        "backend",
+        "test",
+        "./..."
+      ],
+      "runsTests": true,
+      "runsToEnd": true
+    },
+    {
+      "name": "frontend-deps",
+      "command": [
+        "npm",
+        "ci",
+        "--prefix",
+        "frontend"
+      ]
+    },
+    {
+      "name": "frontend-test",
+      "command": [
+        "npm",
+        "run",
+        "--prefix",
+        "frontend",
+        "test:ci"
+      ],
+      "runsTests": true
+    },
+    {
+      "name": "orchestrator-venv",
+      "command": [
+        "python3",
+        "-m",
+        "venv",
+        ".venv"
+      ]
+    },
+    {
+      "name": "orchestrator-deps",
+      "command": [
+        ".venv/bin/pip",
+        "install",
+        "--disable-pip-version-check",
+        "-r",
+        "orchestrator/requirements.txt",
+        "-r",
+        "orchestrator/requirements-dev.txt"
+      ]
+    },
+    {
+      "name": "orchestrator-test",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "pytest"
+      ],
+      "runsTests": true,
+      "runsToEnd": true
+    },
+    {
+      "name": "db-venv",
+      "command": [
+        "python3",
+        "-m",
+        "venv",
+        ".tools/db-venv"
+      ]
+    },
+    {
+      "name": "db-deps",
+      "command": [
+        ".tools/db-venv/bin/pip",
+        "install",
+        "--disable-pip-version-check",
+        "psycopg[binary]==3.3.9"
+      ]
+    },
+    {
+      "name": "db-roles",
+      "command": [
+        ".tools/db-venv/bin/python",
+        "-c",
+        "import os, psycopg\nwith psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as conn:\n    conn.execute(open('database/init/00-roles.sql').read())\nprint('rls_user role and default privileges in place')"
+      ]
+    },
+    {
+      "name": "db-migrate-up",
+      "command": [
+        "env",
+        "PGSSLMODE=disable",
+        "go",
+        "-C",
+        "database",
+        "run",
+        "./cmd/migrate",
+        "up"
+      ]
+    },
+    {
+      "name": "db-check-schema",
+      "command": [
+        ".tools/db-venv/bin/python",
+        "database/check_schema.py"
+      ]
+    },
+    {
+      "name": "db-rls-check",
+      "command": [
+        ".tools/db-venv/bin/python",
+        "-c",
+        "import os, psycopg\nA, B = '00000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-00000000000b'\nwith psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as conn:\n    conn.execute(\"INSERT INTO organizations (id, name, external_org_id) VALUES (%s, 'A', 'ci-a'), (%s, 'B', 'ci-b')\", (A, B))\n    with conn.transaction():\n        conn.execute(\"SELECT set_config('app.organization_id', %s, true)\", (B,))\n        conn.execute(\"INSERT INTO creatives (organization_id, name) VALUES (%s, 'b')\", (B,))\n    conn.execute('SET ROLE rls_user')\n    conn.execute(open('database/rls_check.sql').read())\nprint('rls_user: no read or write across organizations')"
+      ]
+    },
+    {
+      "name": "db-migrate-down",
+      "command": [
+        "env",
+        "PGSSLMODE=disable",
+        "go",
+        "-C",
+        "database",
+        "run",
+        "./cmd/migrate",
+        "down"
+      ]
+    }
+  ],
+  "besideLaterSteps": [
+    "backend-test",
+    "frontend-test",
+    "orchestrator-test"
+  ],
+  "rerunTestFile": [
+    ".venv/bin/python",
+    "-m",
+    "pytest",
+    "{file}"
+  ],
+  "failingTestFile": "FAILED {file}::"
+}

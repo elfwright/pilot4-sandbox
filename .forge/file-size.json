@@ -1,0 +1,11 @@
+{
+  "limit": 400,
+  "tolerance": 50,
+  "exclude": [
+    "backend/internal/models/**",
+    "sdks/**",
+    "orchestrator/models/**",
+    "frontend/package-lock.json",
+    "**/go.sum"
+  ]
+}
