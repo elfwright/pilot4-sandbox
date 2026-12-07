@@ -217,6 +217,34 @@ func TestHandlers(t *testing.T) {
 	})
 }
 
+// TestCreativeName pins that POST /v1/creatives trims a name before checking and storing it,
+// and counts its 1-to-200 limit in characters, as api/openapi.yaml's maxLength and the
+// creatives table's CHECK (char_length(name) BETWEEN 1 AND 200) do, not in bytes.
+func TestCreativeName(t *testing.T) {
+	ts := newTestServer(t, false)
+	name := strings.Repeat("é", 200) // 200 characters, 400 bytes
+
+	resp, body := ts.do(t, "POST", "/v1/creatives", testUser, `{"name":"  `+name+`  "}`)
+	if resp.StatusCode != 201 {
+		t.Fatalf("200 two-byte characters: status = %d, want 201; body %s", resp.StatusCode, body)
+	}
+	var created models.Creative
+	if err := json.Unmarshal([]byte(body), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Name != name {
+		t.Fatalf("returned name = %q, want the 200 characters without the spaces", created.Name)
+	}
+	if len(ts.store.creatives) != 1 || ts.store.creatives[0].c.Name != name {
+		t.Fatalf("stored %+v, want one creative named the 200 characters without the spaces", ts.store.creatives)
+	}
+
+	resp, body = ts.do(t, "POST", "/v1/creatives", testUser, `{"name":"`+name+"é"+`"}`)
+	if resp.StatusCode != 400 {
+		t.Fatalf("201 two-byte characters: status = %d, want 400; body %s", resp.StatusCode, body)
+	}
+}
+
 func TestStandinSessionEndpoint(t *testing.T) {
 	ts := newTestServer(t, false)
 	if resp, _ := ts.do(t, "POST", "/v1/session", "", `{"username":"qa-tester@example.test","password":"nope"}`); resp.StatusCode != 401 {

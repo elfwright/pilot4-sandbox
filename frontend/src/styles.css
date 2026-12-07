@@ -45,6 +45,15 @@ td {
   padding: 0.4rem;
   border-bottom: 1px solid #e3e5e8;
 }
+/* A long unbroken name or tag wraps inside the card instead of pushing Status
+   and Tag off-screen. The status word never breaks, and the Tag column keeps
+   room for an ordinary tag on one line. */
+td:not([class^="status-"]) {
+  overflow-wrap: anywhere;
+}
+td:last-child {
+  min-width: 8rem;
+}
 .status-pending {
   color: #8a6d00;
 }
