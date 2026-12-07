@@ -57,7 +57,10 @@ func (s *Server) authed(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// healthz answers with Cache-Control: no-store, so no proxy or browser serves a stored answer
+// in place of asking the service.
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, models.NewHealth("ok"))
 }
 

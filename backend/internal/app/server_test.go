@@ -137,6 +137,7 @@ func TestHandlers(t *testing.T) {
 	tests := []struct {
 		name, method, path, token, body string
 		wantStatus                      int
+		wantHeaders                     map[string]string
 		check                           func(t *testing.T, body string)
 	}{
 		{name: "healthz", method: "GET", path: "/healthz", wantStatus: 200,
@@ -145,6 +146,8 @@ func TestHandlers(t *testing.T) {
 					t.Fatalf("body = %s", body)
 				}
 			}},
+		{name: "healthz is never stored by a cache", method: "GET", path: "/healthz", wantStatus: 200,
+			wantHeaders: map[string]string{"Cache-Control": "no-store"}},
 		{name: "list without token", method: "GET", path: "/v1/creatives", wantStatus: 401},
 		{name: "list as unauthorized role", method: "GET", path: "/v1/creatives",
 			token: "test-org_qa_test-unauthorized", wantStatus: 403},
@@ -194,6 +197,11 @@ func TestHandlers(t *testing.T) {
 			resp, body := ts.do(t, tt.method, tt.path, tt.token, tt.body)
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status = %d, want %d; body %s", resp.StatusCode, tt.wantStatus, body)
+			}
+			for k, want := range tt.wantHeaders {
+				if got := resp.Header.Get(k); got != want {
+					t.Fatalf("%s = %q, want %q", k, got, want)
+				}
 			}
 			if tt.check != nil {
 				tt.check(t, body)
