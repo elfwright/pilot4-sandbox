@@ -24,6 +24,33 @@ Run everything from the repository root.
      ```bash
      .venv/bin/python -c "import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'], autocommit=True).execute(\"INSERT INTO organizations (id, name, external_org_id) VALUES ('00000000-0000-4000-8000-00000000a001', 'Local', 'local'), ('00000000-0000-4000-8000-00000000b002', 'Other', 'qa-other')\")"
      ```
+
+   When the ticket adds a column a settled creative carries (as 000003 adds `tagged_at`), every
+   migration applied at once leaves no settled row that predates it. In place of "Apply the
+   roles, then the migrations" and the organizations step above, migrate only up to the version
+   before the new one, add the organizations and creatives settled under the old schema, then
+   migrate up. As run for SBX-13 (the version before is 000002):
+   - Save the creatives settled under the old schema as `/tmp/qa/pre-change-creatives.sql`:
+     ```sql
+     INSERT INTO creatives (id, organization_id, name, status, tag, is_test_user, created_at, updated_at) VALUES
+      ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000a001', 'Tagged before the change', 'tagged', 'display-banner', true, now() - interval '2 days', now() - interval '2 days');
+     INSERT INTO creatives (id, organization_id, name, status, error, is_test_user, created_at, updated_at) VALUES
+      ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-00000000a001', 'Failed before the change', 'failed', 'mock tagger: user request error', true, now() - interval '2 days', now() - interval '2 days');
+     ```
+   - Apply the roles and the old migrations, add the organizations and those creatives, then
+     migrate up:
+     ```bash
+     mkdir -p /tmp/qa/mig-v2 && cp database/migrations/000001_* database/migrations/000002_* /tmp/qa/mig-v2/
+     .venv/bin/python -c "import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'], autocommit=True).execute(open('database/init/00-roles.sql').read())"
+     PGSSLMODE=disable go -C database run ./cmd/migrate -path /tmp/qa/mig-v2 up
+     .venv/bin/python -c "import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'], autocommit=True).execute(\"INSERT INTO organizations (id, name, external_org_id) VALUES ('00000000-0000-4000-8000-00000000a001', 'Local', 'local'), ('00000000-0000-4000-8000-00000000b002', 'Other', 'qa-other')\")"
+     .venv/bin/python -c "import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'], autocommit=True).execute(open('/tmp/qa/pre-change-creatives.sql').read())"
+     PGSSLMODE=disable go -C database run ./cmd/migrate up
+     ```
+   - Confirm `rls_user` as above. After the last migrate,
+     `SELECT name, status, tagged_at FROM creatives` answers `tagged_at` NULL for both.
+   - Once signed in, the list shows "Tagged before the change" and "Failed before the change",
+     each with an empty Tagged cell, in place of flow 1's "No creatives yet.".
 3. Export the variables the backend, worker and poller share:
    - `ENV_TYPE=local`, `TASK_QUEUE=sandbox-task-queue`, `PYTHONUNBUFFERED=1`.
    - `DB_HOST=$PGHOST`, `DB_PORT=$PGPORT`, `DB_NAME=$PGDATABASE`.
@@ -36,7 +63,12 @@ Run everything from the repository root.
 
    `REDIS_HOST` and `TEMPORAL_SERVER_ADDRESS` are already set.
 4. Start the worker and the poller first, in the background:
-   - `.venv/bin/python -m orchestrator.worker`, which logs `worker polling task queue`.
+   - The worker, which logs `worker polling task queue`. Keep its pid, since
+     `pkill -f orchestrator.worker` also matches the shell that runs it:
+     ```bash
+     mkdir -p /tmp/qa
+     nohup .venv/bin/python -m orchestrator.worker > /tmp/qa/worker.log 2>&1 & echo $! > /tmp/qa/worker.pid
+     ```
    - `.venv/bin/python -m orchestrator.poller`, which logs `poller started`.
 5. Start the backend in the background with
    `PORT=8082 AUTH_MODE=standin CORS_ORIGIN=http://localhost:9000 STANDIN_ORG_ID=00000000-0000-4000-8000-00000000a001 go -C backend run ./cmd/server`.
@@ -82,6 +114,14 @@ user's creatives are tagged by the repository's mock tagger (`orchestrator/mock_
 2. Reload the signed-in page; the session survives a reload in the same tab. The row appears as
    `pending`. Within about 10 seconds it turns `tagged`, with the tag `display-banner`, without
    a reload: the list refreshes every 3 seconds while a creative is pending.
+   - A test user's creative leaves `pending` in about 1 s. To see a pending row's empty Tagged
+     cell before it settles, stop the worker with `kill $(cat /tmp/qa/worker.pid)`, add a
+     creative with the curl of step 1, and reload the signed-in page: the row shows `pending`
+     and an empty Tagged cell. Then start the worker again with the command in step 4 of
+     "Bring the stack up".
+   - Within about 10 s, and without a reload, the row turns `tagged`. Its Tagged cell reads
+     the tagging time in the viewer's zone, then "(now)". The API's `tagged_at` is the
+     worker's write time, not the creative's `created_at`.
 3. Check the workflow itself with
    `temporal workflow describe --workflow-id tag-<id> --address "$TEMPORAL_SERVER_ADDRESS"`. It
    shows the run completed, with the result `"tagged"`.
