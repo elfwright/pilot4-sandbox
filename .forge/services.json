@@ -1,0 +1,42 @@
+{
+  "postgres": {
+    "image": "postgres:16"
+  },
+  "browser": {
+    "image": "chromedp/headless-shell:latest"
+  },
+  "caches": [
+    "GOCACHE",
+    "GOMODCACHE",
+    "PIP_CACHE_DIR"
+  ],
+  "redis": {
+    "image": "redis:7.0-alpine",
+    "user": "redis",
+    "port": 6379,
+    "variable": "REDIS_HOST",
+    "value": "127.0.0.1",
+    "writable": [
+      "/data"
+    ]
+  },
+  "temporal": {
+    "image": "temporalio/temporal:1.10.1",
+    "user": "1000",
+    "port": 7233,
+    "variable": "TEMPORAL_SERVER_ADDRESS",
+    "value": "127.0.0.1:7233",
+    "writable": [
+      "/tmp"
+    ],
+    "command": [
+      "server",
+      "start-dev",
+      "--ip",
+      "0.0.0.0",
+      "--port",
+      "7233",
+      "--headless"
+    ]
+  }
+}

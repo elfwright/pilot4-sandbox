@@ -1,0 +1,7 @@
+{
+  "chain": ["database/migrations"],
+  "extensions": [".up.sql", ".down.sql"],
+  "destructive": "\\b(DROP\\s+(COLUMN|TABLE|CONSTRAINT|POLICY|SCHEMA|TYPE|VIEW)|RENAME|TRUNCATE|DISABLE\\s+ROW\\s+LEVEL\\s+SECURITY|NO\\s+FORCE\\s+ROW\\s+LEVEL\\s+SECURITY)\\b",
+  "gateSteps": ["db-venv", "db-deps", "db-roles", "db-migrate-up", "db-check-schema", "db-rls-check", "db-migrate-down"],
+  "stepInputs": ["database/init", "database/cmd", "database/go.mod", "database/go.sum", "database/check_schema.py", "database/rls_check.sql"]
+}
