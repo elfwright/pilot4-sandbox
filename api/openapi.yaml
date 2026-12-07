@@ -18,7 +18,12 @@ paths:
       security: []
       responses:
         '200':
-          description: The service is up.
+          description: The service is up. Cache-Control is no-store, so no cache keeps the answer.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
           content:
             application/json:
               schema:
