@@ -200,6 +200,39 @@ test("how long ago a creative was tagged keeps counting once nothing is pending"
   expect(calls).toHaveLength(1); // the list was not loaded again
 });
 
+function serveList(body: unknown) {
+  globalThis.fetch = jest.fn(
+    async () => ({ status: 200, ok: true, json: async () => body }) as Response,
+  ) as typeof fetch;
+}
+
+// jest.global-setup.cjs runs the tests in Asia/Kolkata (UTC+05:30), the viewer's zone here.
+test.each([
+  // Tagged Jan 1 at 11:00 PM, viewed Jan 3 at 12:30 AM: 25.5 hours, two calendar days back.
+  ["2030-01-01T17:30:00Z", "2030-01-02T19:00:00Z", /yesterday/],
+  // Tagged Dec 15, 2028, viewed Jan 5, 2030: 386 days, two calendar years back.
+  ["2028-12-15T06:30:00Z", "2030-01-05T06:30:00Z", /last year/],
+])(
+  "how long ago never names a calendar day or year the shown date contradicts (tagged %s, now %s)",
+  async (taggedAt, now, wrong) => {
+    jest.useFakeTimers({ now: new Date(now) });
+    sessionStorage.setItem(SESSION_KEY, "session-token");
+    serveList([
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        name: "Spring launch banner",
+        status: "tagged",
+        tag: "display-banner",
+        created_at: taggedAt,
+        tagged_at: taggedAt,
+      },
+    ]);
+    render(<App apiBaseUrl={API} authMode="standin" />);
+    expect(await screen.findByText("Spring launch banner")).toBeTruthy();
+    expect(taggedCell("Spring launch banner")).not.toMatch(wrong);
+  },
+);
+
 test("an expired session returns to sign-in", async () => {
   sessionStorage.setItem(SESSION_KEY, "expired-token");
   serve(() => ({ status: 401, body: { error: "unauthorized" } }));
