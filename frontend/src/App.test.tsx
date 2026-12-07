@@ -200,6 +200,26 @@ test("how long ago a creative was tagged keeps counting once nothing is pending"
   expect(calls).toHaveLength(1); // the list was not loaded again
 });
 
+test.each([
+  // Server and browser clocks disagree: the tagging time is 10 s past the viewer's clock.
+  ["2030-01-01T00:05:10Z"],
+  // Tagged 10 s before the viewer's clock, under a minute.
+  ["2030-01-01T00:04:50Z"],
+])(
+  "a creative tagged at %s, under a minute either side of the viewer's clock, was tagged now",
+  async (taggedAt) => {
+    jest.useFakeTimers({ now: new Date("2030-01-01T00:05:00Z") });
+    sessionStorage.setItem(SESSION_KEY, "session-token");
+    serve(() => ({
+      status: 200,
+      body: [{ ...banner, tagged_at: taggedAt }],
+    }));
+    render(<App apiBaseUrl={API} authMode="standin" />);
+    expect(await screen.findByText("Spring launch banner")).toBeTruthy();
+    expect(taggedCell("Spring launch banner")).toMatch(/\(now\)$/);
+  },
+);
+
 function serveList(body: unknown) {
   globalThis.fetch = jest.fn(
     async () => ({ status: 200, ok: true, json: async () => body }) as Response,

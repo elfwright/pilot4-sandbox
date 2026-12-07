@@ -17,7 +17,13 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+// "always": the units below measure time elapsed, so 1 day is "1 day ago", never "yesterday",
+// which names the calendar day before today and can contradict the date shown beside it.
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
+// Under a minute, or a time past the viewer's clock: "now", where "always" would say "in 0 seconds".
+const justNow = new Intl.RelativeTimeFormat(undefined, {
+  numeric: "auto",
+}).format(0, "second");
 
 const DAY = 24 * 60 * 60;
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -36,7 +42,7 @@ function timeAgo(then: Date, now: number): string {
     if (seconds >= size)
       return relative.format(-Math.floor(seconds / size), unit);
   }
-  return relative.format(0, "second");
+  return justNow;
 }
 
 /** When a creative was tagged, as a date and time and how long ago, e.g. "Jan 1, 2030, 9:00 AM (5 minutes ago)". */
