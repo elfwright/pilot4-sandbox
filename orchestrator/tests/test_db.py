@@ -17,6 +17,7 @@ class FakeCursor:
 class FakeConnection:
     def __init__(self, *cursors):
         self.cursors = list(cursors)
+        self.queries = []
 
     async def __aenter__(self):
         return self
@@ -25,19 +26,38 @@ class FakeConnection:
         return False
 
     async def execute(self, query, params=None):
+        self.queries.append(query)
         return self.cursors.pop(0)
 
 
 def use(monkeypatch, *cursors):
+    conn = FakeConnection(*cursors)
+
     async def connect():
-        return FakeConnection(*cursors)
+        return conn
 
     monkeypatch.setattr(db, "_connect", connect)
+    return conn
 
 
 async def test_save_changes_a_pending_row(monkeypatch):
     use(monkeypatch, FakeCursor(rowcount=1))
     await db.save_result("id", status="tagged", tag="t")
+
+
+@pytest.mark.parametrize(
+    ("status", "outcome", "records_time"),
+    [("tagged", {"tag": "t"}, True), ("failed", {"error": "e"}, False)],
+)
+async def test_only_a_tag_records_its_time_in_the_settling_update(
+    monkeypatch, status, outcome, records_time
+):
+    conn = use(monkeypatch, FakeCursor(rowcount=1))
+    await db.save_result("id", status=status, **outcome)
+    [update] = conn.queries
+    assert update.endswith(" WHERE id = %s AND status = 'pending'")
+    assert ("tagged_at = now()" in update) is records_time
+    assert ("tagged_at" in update) is records_time
 
 
 async def test_save_raises_when_a_pending_row_did_not_change(monkeypatch):

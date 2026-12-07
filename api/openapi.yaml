@@ -180,6 +180,12 @@ components:
         created_at:
           type: string
           format: date-time
+        tagged_at:
+          type: string
+          format: date-time
+          description: >-
+            When the creative was tagged. Absent while it is pending, when its tagging failed,
+            and for a creative tagged before tagging times were recorded.
     ErrorResponse:
       type: object
       required: [error]

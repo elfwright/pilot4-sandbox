@@ -29,6 +29,8 @@ type Creative struct {
 	Tag       *string   `json:"tag,omitempty"`
 	Error     *string   `json:"error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// When the creative was tagged. Absent while it is pending, when its tagging failed, and for a creative tagged before tagging times were recorded.
+	TaggedAt *time.Time `json:"tagged_at,omitempty"`
 }
 
 type _Creative Creative
@@ -214,6 +216,38 @@ func (o *Creative) SetCreatedAt(v time.Time) {
 	o.CreatedAt = v
 }
 
+// GetTaggedAt returns the TaggedAt field value if set, zero value otherwise.
+func (o *Creative) GetTaggedAt() time.Time {
+	if o == nil || IsNil(o.TaggedAt) {
+		var ret time.Time
+		return ret
+	}
+	return *o.TaggedAt
+}
+
+// GetTaggedAtOk returns a tuple with the TaggedAt field value if set, nil otherwise
+// and a boolean to check if the value has been set.
+func (o *Creative) GetTaggedAtOk() (*time.Time, bool) {
+	if o == nil || IsNil(o.TaggedAt) {
+		return nil, false
+	}
+	return o.TaggedAt, true
+}
+
+// HasTaggedAt returns a boolean if a field has been set.
+func (o *Creative) HasTaggedAt() bool {
+	if o != nil && !IsNil(o.TaggedAt) {
+		return true
+	}
+
+	return false
+}
+
+// SetTaggedAt gets a reference to the given time.Time and assigns it to the TaggedAt field.
+func (o *Creative) SetTaggedAt(v time.Time) {
+	o.TaggedAt = &v
+}
+
 func (o Creative) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -234,6 +268,9 @@ func (o Creative) ToMap() (map[string]interface{}, error) {
 		toSerialize["error"] = o.Error
 	}
 	toSerialize["created_at"] = o.CreatedAt
+	if !IsNil(o.TaggedAt) {
+		toSerialize["tagged_at"] = o.TaggedAt
+	}
 	return toSerialize, nil
 }
 

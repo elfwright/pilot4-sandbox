@@ -74,11 +74,16 @@ async def save_result(
 
     A creative already settled, or gone, is left as it is. A pending creative the update did
     not change raises, so the write is retried rather than lost.
+
+    A tag also records its time, tagged_at, in the same guarded UPDATE: a retried or late save
+    finds the creative settled and never moves or adds the time, and a failure records none.
     """
+    tagged_at = ", tagged_at = now()" if status == "tagged" else ""
     async with await _connect() as conn:
         cur = await conn.execute(
             "UPDATE creatives SET status = %s, tag = %s, error = %s, updated_at = now()"
-            " WHERE id = %s AND status = 'pending'",
+            + tagged_at
+            + " WHERE id = %s AND status = 'pending'",
             (status, tag, error, creative_id),
         )
         if cur.rowcount != 0:

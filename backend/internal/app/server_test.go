@@ -67,7 +67,11 @@ func (f *fakeStore) GetCreative(_ context.Context, org, id string) (models.Creat
 	return models.Creative{}, errNotFound
 }
 
-// settle plays the worker's part: it tags a creative behind the backend's back.
+// taggedAt is when settle tags a creative.
+var taggedAt = time.Date(2030, 1, 1, 0, 2, 0, 0, time.UTC)
+
+// settle plays the worker's part: it tags a creative behind the backend's back, and records
+// when, as the worker's write does.
 func (f *fakeStore) settle(id, tag string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -75,6 +79,7 @@ func (f *fakeStore) settle(id, tag string) {
 		if f.creatives[i].c.Id == id {
 			f.creatives[i].c.Status = "tagged"
 			f.creatives[i].c.Tag = &tag
+			f.creatives[i].c.SetTaggedAt(taggedAt)
 		}
 	}
 }

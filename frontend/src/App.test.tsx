@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { App } from "./App";
 import { SESSION_KEY } from "./SignIn";
 
@@ -36,6 +43,7 @@ const banner = {
 };
 
 beforeEach(() => sessionStorage.clear());
+afterEach(() => jest.useRealTimers());
 
 test("signs in with the stand-in login and lists the organization's creatives", async () => {
   serve((c) => {
@@ -117,6 +125,79 @@ test("adds a creative, which appears as pending, and signs out", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(screen.getByRole("form", { name: "Sign in" })).toBeTruthy();
   expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+});
+
+/** The text of the Tagged column in the row of the creative named `name`. */
+function taggedCell(name: string): string | null {
+  const column = screen
+    .getAllByRole("columnheader")
+    .findIndex((h) => h.textContent === "Tagged");
+  const row = screen.getByText(name).closest("tr") as HTMLElement;
+  return within(row).getAllByRole("cell")[column].textContent;
+}
+
+// jest.global-setup.cjs runs the tests in Asia/Kolkata, the viewer's own zone here.
+const inViewersZone = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+
+test("shows when a creative was tagged; one tagged before tagging times, a failed and a pending one show nothing", async () => {
+  jest.useFakeTimers({ now: new Date("2030-01-01T00:05:00Z") });
+  sessionStorage.setItem(SESSION_KEY, "session-token");
+  serve(() => ({
+    status: 200,
+    body: [
+      { ...banner, tagged_at: "2030-01-01T00:02:00Z" },
+      {
+        ...banner,
+        id: "00000000-0000-4000-8000-000000000002",
+        name: "Tagged before tagging times",
+      },
+      {
+        ...banner,
+        id: "00000000-0000-4000-8000-000000000003",
+        name: "Refused",
+        status: "failed",
+        tag: undefined,
+        error: "refused",
+      },
+      {
+        ...banner,
+        id: "00000000-0000-4000-8000-000000000004",
+        name: "Still pending",
+        status: "pending",
+        tag: undefined,
+      },
+    ],
+  }));
+  render(<App apiBaseUrl={API} authMode="standin" />);
+
+  expect(await screen.findByText("Spring launch banner")).toBeTruthy();
+  expect(taggedCell("Spring launch banner")).toBe(
+    `${inViewersZone.format(new Date("2030-01-01T00:02:00Z"))} (3 minutes ago)`,
+  );
+  expect(taggedCell("Tagged before tagging times")).toBe("");
+  expect(taggedCell("Refused")).toBe("");
+  expect(taggedCell("Still pending")).toBe("");
+});
+
+test("how long ago a creative was tagged keeps counting once nothing is pending", async () => {
+  jest.useFakeTimers({ now: new Date("2030-01-01T00:05:00Z") });
+  sessionStorage.setItem(SESSION_KEY, "session-token");
+  serve(() => ({
+    status: 200,
+    body: [{ ...banner, tagged_at: "2030-01-01T00:02:00Z" }],
+  }));
+  render(<App apiBaseUrl={API} authMode="standin" />);
+  expect(await screen.findByText("Spring launch banner")).toBeTruthy();
+  expect(taggedCell("Spring launch banner")).toMatch(/\(3 minutes ago\)$/);
+
+  act(() => jest.advanceTimersByTime(60_000));
+
+  expect(taggedCell("Spring launch banner")).toMatch(/\(4 minutes ago\)$/);
+  expect(calls).toHaveLength(1); // the list was not loaded again
 });
 
 test("an expired session returns to sign-in", async () => {
