@@ -45,14 +45,37 @@ td {
   padding: 0.4rem;
   border-bottom: 1px solid #e3e5e8;
 }
-/* A long unbroken name or tag wraps inside the card instead of pushing Status
-   and Tag off-screen. The status word never breaks, and the Tag column keeps
-   room for an ordinary tag on one line. */
+/* A long unbroken name or tag wraps inside the card instead of pushing Status,
+   Tag and Tagged off-screen. The status word never breaks, the Tag column
+   (td.tag) keeps room for an ordinary tag on one line, the Tagged column
+   (td.tagged-at) keeps room for its time on a few lines, and the Name column
+   (td.name) gives way down to room for an ordinary word. They are in em, so
+   they shrink with the table's smaller text on a phone. */
 td:not([class^="status-"]) {
   overflow-wrap: anywhere;
 }
-td:last-child {
-  min-width: 8rem;
+td.name {
+  min-width: 4em;
+}
+td.tag {
+  min-width: 8em;
+}
+td.tagged-at {
+  min-width: 6em;
+}
+/* On a phone, the four columns fit without sideways scrolling only with
+   smaller text and less padding. */
+@media (max-width: 36rem) {
+  .card {
+    padding-inline: 0.5rem;
+  }
+  table {
+    font-size: 0.8125rem;
+  }
+  th,
+  td {
+    padding-inline: 0.25rem;
+  }
 }
 .status-pending {
   color: #8a6d00;

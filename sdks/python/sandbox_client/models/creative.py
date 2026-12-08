@@ -19,7 +19,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
 from typing import Optional, Set
@@ -36,7 +36,8 @@ class Creative(BaseModel):
     tag: Optional[StrictStr] = None
     error: Optional[StrictStr] = None
     created_at: datetime
-    __properties: ClassVar[List[str]] = ["id", "name", "status", "tag", "error", "created_at"]
+    tagged_at: Optional[datetime] = Field(default=None, description="When the creative was tagged. Absent while it is pending, when its tagging failed, and for a creative tagged before tagging times were recorded.")
+    __properties: ClassVar[List[str]] = ["id", "name", "status", "tag", "error", "created_at", "tagged_at"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -101,7 +102,8 @@ class Creative(BaseModel):
             "status": obj.get("status"),
             "tag": obj.get("tag"),
             "error": obj.get("error"),
-            "created_at": obj.get("created_at")
+            "created_at": obj.get("created_at"),
+            "tagged_at": obj.get("tagged_at")
         })
         return _obj
 

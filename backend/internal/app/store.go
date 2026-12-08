@@ -38,7 +38,7 @@ func (s *PGStore) OrgIDByExternalID(ctx context.Context, externalOrgID string) (
 	return id, err
 }
 
-const creativeColumns = `id::text, name, status, tag, error, created_at`
+const creativeColumns = `id::text, name, status, tag, error, created_at, tagged_at`
 
 func (s *PGStore) ListCreatives(ctx context.Context, orgID string) ([]models.Creative, error) {
 	var out []models.Creative
@@ -102,12 +102,17 @@ func scanCreative(row pgx.CollectableRow) (models.Creative, error) {
 		id, name, status string
 		tag, errText     *string
 		createdAt        time.Time
+		taggedAt         *time.Time
 	)
-	if err := row.Scan(&id, &name, &status, &tag, &errText, &createdAt); err != nil {
+	if err := row.Scan(&id, &name, &status, &tag, &errText, &createdAt, &taggedAt); err != nil {
 		return models.Creative{}, err
 	}
 	c := models.NewCreative(id, name, status, createdAt.UTC())
 	c.Tag = tag
 	c.Error = errText
+	// NULL until the worker tags the creative, and for one it tagged before tagged_at existed.
+	if taggedAt != nil {
+		c.SetTaggedAt(taggedAt.UTC())
+	}
 	return *c, nil
 }

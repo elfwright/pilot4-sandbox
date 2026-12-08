@@ -28,6 +28,9 @@ func TestReadThroughCache(t *testing.T) {
 			t.Fatalf("pending read %d: X-Cache %q status %d, want miss 200", i, got, code)
 		}
 	}
+	if _, body := ts.do(t, "GET", "/v1/creatives/"+c.Id, testUser, ""); strings.Contains(body, "tagged_at") {
+		t.Fatalf("pending read: body %s, want no tagged_at", body)
+	}
 	if ts.redis.Exists("creative:" + c.Id) {
 		t.Fatal("pending creative was cached")
 	}
@@ -38,8 +41,9 @@ func TestReadThroughCache(t *testing.T) {
 	}
 	readsBefore := ts.store.reads
 	resp, body := ts.do(t, "GET", "/v1/creatives/"+c.Id, testUser, "")
-	if resp.Header.Get("X-Cache") != "hit" || !strings.Contains(body, `"tag":"banner"`) {
-		t.Fatalf("second settled read: X-Cache %q body %s, want hit with the tag", resp.Header.Get("X-Cache"), body)
+	if resp.Header.Get("X-Cache") != "hit" || !strings.Contains(body, `"tag":"banner"`) ||
+		!strings.Contains(body, `"tagged_at":"2030-01-01T00:02:00Z"`) {
+		t.Fatalf("second settled read: X-Cache %q body %s, want hit with the tag and its time", resp.Header.Get("X-Cache"), body)
 	}
 	if ts.store.reads != readsBefore {
 		t.Fatal("a cache hit read the store")

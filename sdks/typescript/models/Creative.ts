@@ -43,6 +43,10 @@ export interface Creative {
      * 
      */
     createdAt: Date;
+    /**
+     * When the creative was tagged. Absent while it is pending, when its tagging failed, and for a creative tagged before tagging times were recorded.
+     */
+    taggedAt?: Date;
 }
 
 
@@ -84,6 +88,7 @@ export function CreativeFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
         'tag': json['tag'] == null ? undefined : json['tag'],
         'error': json['error'] == null ? undefined : json['error'],
         'createdAt': (json['created_at'] == null ? json['created_at'] : parseDateTime(json['created_at'])),
+        'taggedAt': json['tagged_at'] == null ? undefined : (parseDateTime(json['tagged_at'])),
     };
 }
 
@@ -104,6 +109,7 @@ export function CreativeToJSONTyped(value?: Creative | null, ignoreDiscriminator
         'tag': value['tag'],
         'error': value['error'],
         'created_at': value['createdAt'] == null ? value['createdAt'] : serializeDateTime(value['createdAt']),
+        'tagged_at': value['taggedAt'] == null ? value['taggedAt'] : serializeDateTime(value['taggedAt']),
     };
 }
 
