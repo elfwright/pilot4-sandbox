@@ -171,12 +171,14 @@ export function Creatives({
           <tbody>
             {creatives.map((c) => (
               <tr key={c.id}>
-                <td>{c.name}</td>
+                <td className="name">{c.name}</td>
                 <td className={`status-${c.status}`} title={c.error}>
                   {c.status}
                 </td>
-                <td>{c.tag ?? "—"}</td>
-                <td>{c.taggedAt && <TaggedAt at={c.taggedAt} now={now} />}</td>
+                <td className="tag">{c.tag ?? "—"}</td>
+                <td className="tagged-at">
+                  {c.taggedAt && <TaggedAt at={c.taggedAt} now={now} />}
+                </td>
               </tr>
             ))}
           </tbody>
