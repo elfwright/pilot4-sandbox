@@ -258,6 +258,38 @@ func TestCreativeName(t *testing.T) {
 	}
 }
 
+// TestCreativeNameCollapsesWhitespace pins that POST /v1/creatives turns each run of
+// whitespace inside a name into one space after trimming it, and counts the 1-to-200 limit on
+// the collapsed name.
+func TestCreativeNameCollapsesWhitespace(t *testing.T) {
+	for _, tc := range []struct{ desc, jsonName, want string }{
+		{"spaces and a tab", `  Summer \t  sale  `, "Summer sale"},
+		{
+			"over 200 characters only by its inner whitespace",
+			strings.Repeat("a", 100) + ` \t\n` + strings.Repeat(" ", 60) + strings.Repeat("b", 99),
+			strings.Repeat("a", 100) + " " + strings.Repeat("b", 99), // 200 characters
+		},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			ts := newTestServer(t, false)
+			resp, body := ts.do(t, "POST", "/v1/creatives", testUser, `{"name":"`+tc.jsonName+`"}`)
+			if resp.StatusCode != 201 {
+				t.Fatalf("status = %d, want 201; body %s", resp.StatusCode, body)
+			}
+			var created models.Creative
+			if err := json.Unmarshal([]byte(body), &created); err != nil {
+				t.Fatal(err)
+			}
+			if created.Name != tc.want {
+				t.Fatalf("returned name = %q, want %q", created.Name, tc.want)
+			}
+			if len(ts.store.creatives) != 1 || ts.store.creatives[0].c.Name != tc.want {
+				t.Fatalf("stored %+v, want one creative named %q", ts.store.creatives, tc.want)
+			}
+		})
+	}
+}
+
 func TestStandinSessionEndpoint(t *testing.T) {
 	ts := newTestServer(t, false)
 	if resp, _ := ts.do(t, "POST", "/v1/session", "", `{"username":"qa-tester@example.test","password":"nope"}`); resp.StatusCode != 401 {
