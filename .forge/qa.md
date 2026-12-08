@@ -52,6 +52,27 @@ Run everything from the repository root.
      `SELECT name, status, tagged_at FROM creatives` answers `tagged_at` NULL for both.
    - Once signed in, the list shows "Tagged before the change" and "Failed before the change",
      each with an empty Tagged cell, in place of flow 1's "No creatives yet.".
+
+   When the ticket changes how a new creative's name is written (as SBX-16 collapses each run of
+   whitespace inside it to one space), add, after the organizations step, a creative settled
+   before the change whose name carries such runs, so that "existing creatives are not rewritten"
+   can be checked. As run for SBX-16:
+   - Create the scratch folder with `mkdir -p /tmp/qa`, then save the creative as
+     `/tmp/qa/settled-whitespace-creative.sql`:
+     ```sql
+     INSERT INTO creatives (id, organization_id, name, status, tag, is_test_user, created_at, updated_at) VALUES
+      ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-00000000a001', E'  Settled  \t before   the change  ', 'tagged', 'display-banner', true, now() - interval '2 days', now() - interval '2 days');
+     ```
+   - Apply it:
+     ```bash
+     .venv/bin/python -c "import os, psycopg; psycopg.connect(os.environ['DATABASE_URL'], autocommit=True).execute(open('/tmp/qa/settled-whitespace-creative.sql').read())"
+     ```
+   - After the change, `curl -s localhost:8082/v1/creatives/00000000-0000-4000-8000-0000000000d1 -H "Authorization: Bearer $TOKEN"`
+     still answers `"name":"  Settled  \t before   the change  "`, uncollapsed, and so does
+     `SELECT name FROM creatives WHERE id = '00000000-0000-4000-8000-0000000000d1'`. The page shows
+     it collapsed only because HTML collapses whitespace: read the cell's `textContent` to see the
+     stored text.
+   - Once signed in, the list shows this row in place of flow 1's "No creatives yet.".
 3. Export the variables the backend, worker and poller share:
    - `ENV_TYPE=local`, `TASK_QUEUE=sandbox-task-queue`, `PYTHONUNBUFFERED=1`.
    - `DB_HOST=$PGHOST`, `DB_PORT=$PGPORT`, `DB_NAME=$PGDATABASE`.

@@ -98,7 +98,9 @@ func (s *Server) createCreative(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	name := strings.TrimSpace(in.Name)
+	// Trim the name and collapse each run of whitespace inside it to one space, before the
+	// 1-to-200 character limit counts it.
+	name := strings.Join(strings.Fields(in.Name), " ")
 	if n := utf8.RuneCountInString(name); n < 1 || n > 200 {
 		writeError(w, http.StatusBadRequest, "name must be 1 to 200 characters")
 		return
