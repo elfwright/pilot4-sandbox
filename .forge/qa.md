@@ -30,7 +30,8 @@ Run everything from the repository root.
    roles, then the migrations" and the organizations step above, migrate only up to the version
    before the new one, add the organizations and creatives settled under the old schema, then
    migrate up. As run for SBX-13 (the version before is 000002):
-   - Save the creatives settled under the old schema as `/tmp/qa/pre-change-creatives.sql`:
+   - Create the scratch folder with `mkdir -p /tmp/qa`, since no earlier step does, then save the
+     creatives settled under the old schema as `/tmp/qa/pre-change-creatives.sql`:
      ```sql
      INSERT INTO creatives (id, organization_id, name, status, tag, is_test_user, created_at, updated_at) VALUES
       ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000a001', 'Tagged before the change', 'tagged', 'display-banner', true, now() - interval '2 days', now() - interval '2 days');
